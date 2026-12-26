@@ -1,74 +1,100 @@
-# Forza Horizon 2 Recompiled
+# Forza Horizon 2 · Switch 2 Homebrew Port
 
-An experimental static recompilation of the Xbox 360 version of Forza Horizon 2, using [ReXGlue](https://github.com/rexglue/rexglue-sdk) (vendored in this repository under `rexglue-sdk/`, so a single `git clone` is enough to build -- no separate SDK checkout or submodule step).
+**FH2 Ounce 0.4.8** is ZaarourZ’s experimental Switch 2 port of the Xbox 360 version. It’s a fork of [FábioAP’s original recompilation](https://github.com/fabioap-cpu/Forza-Horizon-2-Recomp), with the ARM and native graphics work from [Gabrick75’s FH2 Recompiled](https://github.com/Gabrick75/fh2-recompiled/commit/7cf9ec7b70894ae5340c5217afd261921b732f8c).
 
-This repository contains project source, recompilation metadata, build configuration, and the SDK it builds against. It does not contain game data, Xbox system files, saves, or compiled executables. You must provide files from your own copy of the game.
+[Download the SD ZIP](https://github.com/zaarourz321/Forza-Horizon-2-Recomp/releases/download/v0.4.8/FH2-Ounce-0.4.8-SD.zip) · [Release notes](https://github.com/zaarourz321/Forza-Horizon-2-Recomp/releases/tag/v0.4.8) · [Shader setup](SHADERS.md) · [Build from source](switch2/runtime/BUILD.md)
 
-The vendored SDK is licensed `BSD-3-Clause` (see `rexglue-sdk/LICENSE`); portions are derived from the [Xenia project](https://xenia.jp). This license applies only to the SDK and this project's own source -- it does not grant rights to game files or anything generated locally from them.
+> **Settings shortcut · R + L + Minus (−)**
+> Press all three together while paused. The stock Video menu has no entry for these settings.
 
-## Project status
+## Performance on Switch 2
 
-This is an **early, unresolved work in progress** -- not a working build. Being upfront about that on purpose: on the tested Windows AMD64 system, the current tree:
+These are ZaarourZ’s gameplay observations with **frame generation off**.
 
-- boots and reaches the loading screen; but
-- **the main guest thread permanently stalls waiting on a kernel semaphore during boot, and the game never progresses past the loading screen.** The root cause has not been found yet -- confirmed (via a structured comparison against a real Xenia execution trace) to be a genuine behavioral divergence from correct execution, not a build/config issue, and confirmed independent of the underlying SDK's own code (identical before and after a large upstream SDK merge). See `rexglue-sdk`'s diagnostic tooling (`[WAITDIAG]`, `[CALLTRACE]`, checkpoint probes) if you want to pick up that investigation.
+| Power source | Native gameplay FPS |
+| --- | ---: |
+| Plugged in and charging | Around 45–50 |
+| Unplugged, on battery | Around 30 |
 
-Two other real, reproducible crashes were found and fixed during this same investigation (both are workarounds around confirmed root causes, not upstream fixes):
+These are approximate results from one setup. Track, traffic, graphics settings and power conditions can change the frame rate. The port does not set CPU or GPU clocks.
 
-- a null vtable-slot indirect call that crashed early in boot (`src/forzahorizon2_hook_sub_824a6170.cpp`);
-- a heap free/coalesce routine dereferencing an uninitialized or corrupted list pointer, which could escalate into heap corruption and a fatal crash in a background thread (`src/forzahorizon2_hook_sub_823f4ee8.cpp`, `src/forzahorizon2_hook_sub_823f8718.cpp`).
+## Features
 
-Neither of those two is the reason the game doesn't reach gameplay -- that's still the open semaphore stall above.
+- Native Vulkan rendering with shader caching, faster command processing and 16-bit index handling.
+- Multicore scheduling, a dedicated command recording option and separate battery limits.
+- Live reflections with adjustable update frequency. Tune render resolution, dynamic resolution, anti-aliasing, motion blur, shadows, vegetation and draw distance.
+- SGSR 1, FSR 1, CAS sharpening, variable refresh and camera controls.
+- Optional ZeroFG 1.3 optical flow or FH2 depth interpolation. The detailed FPS display separates game frames from added frames.
 
-## Known issues and tested boundary
+## Installation
 
-- Main thread boot stall (see above) -- this is the actual blocker right now.
-- The corruption behind the heap-free crash (garbage Flink/Blink pointers) has a guard against it now, but its root cause is still unknown; the guard could theoretically be masking a real logic bug elsewhere instead of a truly-corrupt-but-harmless value.
-- Nothing past the loading screen has been tested. Gameplay, races, career progression, and content installation are all unverified.
+You need a Switch 2 with KaiHEN and hbmenu in full application mode, an SD card and your own **Xbox 360** copy of Forza Horizon 2. The tested edition has title ID `4D530AA4` and media ID `7C7779D1`.
 
-## Requirements
-
-- Windows AMD64
-- Git, CMake 3.25 or newer, Ninja, and Clang
-- a legally obtained, extracted Forza Horizon 2 (Xbox 360) game tree
-
-The project expects these game executables from your own extracted copy:
+1. Close the game. If you’re updating, back up `switch/FH2/user/` and `performance.ini`.
+2. Extract **FH2-Ounce-0.4.8-SD.zip** to the SD root. It contains the NRO and notices. It leaves your settings, saves and shader cache in place.
+3. On first install, copy the contents of your extracted disc into `switch/FH2/game/`. Keep the original folders intact. The NRO expects the three XEX files directly inside `game/`.
+4. For native Vulkan and ZeroFG, place your own [generated shader library](https://github.com/zaarourz321/Forza-Horizon-2-Recomp/blob/v0.4.8/SHADERS.md) next to the NRO. Keep your existing working library if updating.
+5. Launch **Forza Horizon 2 - Ounce** through hbmenu. Use full application mode for the memory allocation.
 
 ```text
-default.xex
-XMediaFacade_default.xex
-SpeechFacade_default.xex
+sd:/switch/FH2/
+├── FH2.nro
+├── fh2_shaders.nfsp
+└── game/
+    ├── default.xex
+    ├── SpeechFacade_default.xex
+    ├── XMediaFacade_default.xex
+    └── media/
+        └── db/gamedb.slt
 ```
 
-## Build
+The tree shows required paths. Copy the **entire** media folder. The download contains no disc image, original XEX files, media, saves or shader pack. A missing or invalid shader library can cause a fallback to the slower Xenos renderer. Check `switch/FH2/boot.log` for `Starting native Vulkan`.
 
-```powershell
-git clone https://github.com/fabioap-cpu/Forza-Horizon-2-Recomp.git
-cd Forza-Horizon-2-Recomp
+## Opening the settings panel
 
-cmake --preset win-amd64-release
-cmake --build --preset win-amd64-release --target forzahorizon2_codegen
-cmake --build --preset win-amd64-release --target forzahorizon2
-```
+**Pause the game, then press R + L + Minus (−) together.** Use the shoulder buttons, not ZR and ZL. The port’s panel is separate from the in-game Video menu.
 
-The first `cmake --build` runs the ReXGlue codegen (recompiles the guest XEX into C++ under `generated/`, not committed -- it's regenerated locally and can be large). The second builds the actual `forzahorizon2.exe`, written to `out/build/win-amd64-release/`.
+| Button | Action |
+| --- | --- |
+| L / R | Switch tabs |
+| Up / Down | Select a setting |
+| Left / Right | Change its value |
+| A | Save |
+| B | Back or cancel |
+| X | Reset the selected option |
+| Plus | Restore defaults after confirmation |
+| Hold B for one second | Close without saving pending changes |
 
-## Run, pointing at your extracted game
+Settings are saved in `switch/FH2/performance.ini`. Fully close and relaunch FH2 when the panel requests a restart.
 
-The executable takes the game folder as a runtime option, not a build-time setting -- you don't need to rebuild to point it at a different copy. From `out/build/win-amd64-release/`:
+## Setting up ZeroFG
 
-```powershell
-.\forzahorizon2.exe --game_data_root="D:\path\to\your\extracted\Forza Horizon 2"
-```
+1. Open the panel with **R + L + Minus** and select **Performance**.
+2. Set **Show FPS** to **Detailed**, then select **FG engine → ZeroFG 1.3**.
+3. Choose **Frame generation → 2× 30 to 60** for a steady 30 FPS source. Try **2× 60 to 120** only with enough rendering headroom and a 120 Hz display. These are targets.
+4. Press **A** to save and restart the game. For a native baseline, choose **Off**.
 
-That folder must directly contain `default.xex`, `XMediaFacade_default.xex`, and `SpeechFacade_default.xex` (see **Requirements** above). The value gets written back into an auto-generated `forzahorizon2.toml` next to the exe, so subsequent launches without the flag reuse the same path.
+After driving for a while, check the latest `Interpolation` lines in `switch/FH2/boot.log` before the next launch. Repeated `engine=ZeroFG` entries with `added` above zero show that ZeroFG is contributing frames. `engine=FH2` identifies the built-in engine and `pending` means no engine has recorded an intermediate yet. The startup field `engineRequest` only records your selection.
 
-Given the current known stall, launching the result will boot into a loading screen and stop there -- see **Project status** above.
+Interpolation can introduce artifacts and latency. Extra frames do not increase the simulation rate. Combined FPS counts frames accepted by the presenter, which can differ from panel output.
 
-`tools/launch-fh2.ps1` and `tools/setup-fh2.ps1` are convenience scripts from local development; check what they actually do before relying on them; `--game_data_root` above is the one path that's been directly verified against the SDK's own option-parsing code.
+## Known limitations
 
-## Repository policy
+This build targets offline play. Xbox Live and some platform services are incomplete. If a problem occurs, copy `boot.log` and the newest files in `switch/FH2/logs/` before restarting. Include the game edition, power source, graphics settings and the steps that triggered the problem in your report.
 
-Do not commit extracted game files, generated source (`generated/` -- gitignored), user data, saves, diagnostic captures/logs, or compiled binaries. Inspect every staged change before publishing it.
+## Credits
 
-This project is not affiliated with or endorsed by Microsoft, Xbox, Playground Games, Turn 10 Studios, or the Forza franchise.
+- **[FábioAP (fabioap-cpu)](https://github.com/fabioap-cpu/Forza-Horizon-2-Recomp)** and contributors created the original FH2 recompilation project this repository forks.
+- **[Gabrick75](https://github.com/Gabrick75/fh2-recompiled)** and the FH2 Recompiled contributors provided the ARM runtime, native Vulkan renderer, shader tools, performance work and ZeroFG integration.
+- **[ZaarourZ](https://github.com/zaarourz321)** developed the Switch 2 port, including the Ounce runtime integration, performance tuning, settings panel and FPS reporting.
+- **[HDErick and the FH1 Switch 2 contributors](https://github.com/HDErick/fh1-nx2)** informed the shader upload, material caching and CPU scheduling work.
+- **[Tom Clay and ReXGlue contributors](https://github.com/rexglue/rexglue-sdk)** provided the recompilation SDK. **[Ben Vanik and Xenia contributors](https://xenia.jp/)** laid the groundwork for Xbox 360 emulation.
+- **[hy300leosquizz and the ZeroFG contributors](https://github.com/ZeroFGLabs/ZeroFG)** developed the optical flow engine. Qualcomm Innovation Center provided SGSR technology.
+- Thanks to [madelrandel-blip](https://github.com/madelrandel-blip/NFSMW-Recompiled), [StevensND](https://github.com/StevensND/nfsmw-nx), [codepdbh](https://github.com/codepdbh/nfsmw-android), [victorgbd](https://github.com/victorgbd/NFSMW-Recompiled), and the XenosRecomp, libounce, OunceVK and KaiHEN communities.
+- **Sumo Digital, Playground Games, Turn 10 Studios and Microsoft Studios** are credited for the original game and its Xbox 360 edition.
+
+This is an unofficial community port. The game and its trademarks belong to their respective owners.
+
+## Source and notices
+
+The [original project README](UPSTREAM.md) describes the upstream Windows work. Switch 2 sources and build instructions are in [switch2](switch2/runtime/BUILD.md). The Switch 2 additions use [GPL v3](switch2/LICENSE). The SDK, original project and third-party components keep their respective licenses. See [third-party notices](switch2/THIRD_PARTY_NOTICES.md), [graphics credits](switch2/runtime/GraphicsNotices.txt) and the licenses in the release.

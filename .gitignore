@@ -30,3 +30,16 @@
 *.iso
 *.xiso
 /generated/
+/fh2_local.toml
+*.nro
+*.nfsp
+*.xex
+*.nfpl
+*.nfpc
+*.nacp
+*.elf
+*.pyc
+__pycache__/
+/switch2/game/
+/switch2/user/
+/switch2/cache/

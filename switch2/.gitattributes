@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.z -text
+*.ps1 text eol=crlf
+*.patch whitespace=-blank-at-eol

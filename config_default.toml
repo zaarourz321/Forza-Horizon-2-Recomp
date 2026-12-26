@@ -30,8 +30,10 @@ size = 0x08
 [functions."8305E91C"]
 size = 0x08
 
-[functions."82C53234"]
-size = 0x08
+# Media 7C7779D1. The back edge at 82C53238 returns to 82C531D8.
+# Splitting off 82C53234 breaks the loops in the enclosing routine.
+[functions."82C53170"]
+size = 0x2D8
 
 # Third pass, 2026-09-01: 3 of the original 8 broken entries were wrongly
 # left out earlier because removing them produced no static Validate error
@@ -232,15 +234,14 @@ size = 0x10
 [functions."8323AD68"]
 size = 0x24
 
-# 0x82C56778 is NOT a standalone function -- its trailing "b 0x82C56734"
-# branches backward into the body of an earlier function, confirmed via
-# Ghidra: the real function starts at 0x82C566C8 (genuine prologue:
-# "mfspr r12,LR; bl 0x82c010a8"), which the scanner already discovers
-# correctly on its own (and already emits the dispatch_address-switch
-# pattern the new parent-backed-alias mechanism uses for reentry points).
-# Marked as a chunk of that parent instead of guessing a flat size.
-[functions."82C56778"]
-parent = 0x82C566C8
+# Preserve the internal branch to 82C56734 and the whole routine up
+# to the following entry at 82C56A48.
+[functions."82C566C8"]
+size = 0x380
+
+# Both counted branches land at the final instruction, 82C5C5BC.
+[functions."82C5C320"]
+size = 0x2A0
 
 # These addresses are unreachable via normal control flow -- each is only
 # referenced as a raw function pointer inside a large data table (a

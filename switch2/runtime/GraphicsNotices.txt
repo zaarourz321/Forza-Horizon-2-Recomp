@@ -1,0 +1,15 @@
+FH2 Ounce graphics components
+
+FH2 Recompiled native renderer and ZeroFG integration
+https://github.com/Gabrick75/fh2-recompiled
+Source revision 7cf9ec7b70894ae5340c5217afd261921b732f8c
+
+ZeroFG — frame generation for mobile GPUs
+https://github.com/ZeroFGLabs/ZeroFG
+Copyright 2026 hy300leosquizz and the ZeroFG contributors
+Version 1.3.0 (commit 1e4b887)
+Used under Apache-2.0
+Local changes in src/df/df_context.cc order the camera search and buffer clear before cleanup reuses the same memory.
+
+The SGSR 1 shader includes code from Qualcomm Innovation Center, Inc.
+See LICENSE-SGSR.txt for license and attribution.
